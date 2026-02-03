@@ -15,10 +15,9 @@ ATOMシリーズを使わずに、直接Groveケーブルを接続して、他�
 
 ## 必要なもの
 - 部品セット（筐体（4点）、LED基板、コネクタ基板、4p/2mmピンソケット×2、ケーブル（色が写真のものと異なる場合があります）、M2.3×8mmタッピングねじ、M2×4mmねじ、押しバネ0.7×7.5×23）
-- [M5Stack社の心拍センサユニット](https://www.switch-science.com/products/5695)
+- [M5Stack社の心拍センサユニット](https://www.switch-science.com/products/5695) またはその互換の[PPG Unit](https://www.switch-science.com/products/10995)
 - M5Stack社ATOMシリーズ（ディスプレイのついている[ATOMS3](https://www.switch-science.com/products/8670)が脈波確認などができて便利。ATOMS3用のサンプルファームウエアあり）
 - 工具（1.5mm六角レンチ、小プラスドライバ）
-
 
 <img src="https://github.com/akita11/PPGclip/blob/main/images/PPGclip_parts.jpg" width="240px">
 
