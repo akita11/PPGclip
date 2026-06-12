@@ -15,6 +15,7 @@ ATOMシリーズを使わずに、直接Groveケーブルを接続して、他�
 
 ## 必要なもの
 - 部品セット（筐体（4点）、LED基板、コネクタ基板、4p/2mmピンソケット×2、ケーブル（色が写真のものと異なる場合があります）、M2.3×8mmタッピングねじ、M2×4mmねじ、押しバネ0.7×7.5×23）
+※筐体がv2（PPGclip2b_v2）の場合は、M3x35mmねじ＋M3ナット2個を追加
 - [M5Stack社の心拍センサユニット](https://www.switch-science.com/products/5695) またはその互換の[PPG Unit](https://www.switch-science.com/products/10995)
 - M5Stack社ATOMシリーズ（ディスプレイのついている[ATOMS3](https://www.switch-science.com/products/8670)が脈波確認などができて便利。ATOMS3用のサンプルファームウエアあり）
 - 工具（1.5mm六角レンチ、小プラスドライバ）
@@ -32,6 +33,7 @@ ATOMシリーズを使わずに、直接Groveケーブルを接続して、他�
 1. 黒い筐体(8)を筐体(6)（向きに注意）に、4個のタッピングねじ(9)でFig4のように固定します。
 1. 筐体(9)に、LED基板(2)をFig5のようにはめ、黒い筐体(10)（向きに注意）を、4個のタッピングねじ(9)でFig6のように固定します。
 1. Fig7のように、ばね(10)を筐体(9)にはめ、その後、Fig8のように、ばね(10)を反対側の筐体(6)にはめつつ、2つの筐体を押し込んではめこみます。
+※筐体がv2の場合は、はめ込みではなく、ネジで固定します。Fig.10a,b,cのようにネジを通して固定してください（2個のナットが密着するようにしっかり固定します）
 1. ATOMシリーズにプログラムを書き込み、ボード(1)が動作すると、Fig9のように上下両側のLEDが点灯します。
 
 Fig1.:<img src="https://github.com/akita11/PPGclip/blob/main/images/build1.jpg" width="240px">
@@ -51,6 +53,12 @@ Fig7:<img src="https://github.com/akita11/PPGclip/blob/main/images/build7.jpg" w
 Fig8:<img src="https://github.com/akita11/PPGclip/blob/main/images/build8.jpg" width="240px">
 
 Fig9:<img src="https://github.com/akita11/PPGclip/blob/main/images/build9.jpg" width="240px">
+
+Fig10a:<img src="https://github.com/akita11/PPGclip/blob/main/images/build10a.jpg" width="240px">
+
+Fig10b:<img src="https://github.com/akita11/PPGclip/blob/main/images/build10b.jpg" width="240px">
+
+Fig10c:<img src="https://github.com/akita11/PPGclip/blob/main/images/build10c.jpg" width="240px">
 
 
 # ソフトウエア
