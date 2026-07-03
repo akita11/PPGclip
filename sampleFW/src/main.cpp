@@ -223,20 +223,7 @@ PPGProcessor ppgProcessor;
 uint16_t val_red[N], val_ir[N];
 uint8_t px = 0;
 
-// リングバッファ: 60秒分（6000サンプル、100Hz）のデータを保存
-// メモリ制約のため、実際のサンプリングレートに合わせて6000サンプルに設定
-#define BUFFER_SIZE 6000
-struct DataSample {
-  uint16_t red;         // 生データ (Red)
-  uint16_t ir;          // 生データ (IR)
-  float filtRed;        // フィルタ後のデータ (Red)
-  float filtIR;         // フィルタ後のデータ (IR)
-  uint16_t timestamp;   // タイムスタンプ（ms、65535ms = 65秒まで対応可能）
-};
-DataSample dataBuffer[BUFFER_SIZE];
-uint32_t bufferIndex = 0;
-uint32_t sampleCount = 0; // 保存されたサンプル数
-uint32_t timeBase = 0; // タイムスタンプの基準時刻（起動時または前回のUART転送終了時）
+uint32_t timeBase = 0; // タイムスタンプの基準時刻（送信開始時刻）
 int currentQualityFlag = 0; // 現在の品質フラグ (グラフ描画用)
 
 #define Navg_base 100
@@ -258,6 +245,10 @@ void setup()
   Wire.begin();
   
   M5.begin();
+
+  // 短いクリックではなく、しっかり押し続けてから離した場合のみ書き出しを行う
+  // （ノイズやチャタリングによる短い押下と区別するため）
+  M5.BtnA.setHoldThresh(500);
 
   if (!sensor.begin())
   {
@@ -283,79 +274,76 @@ void setup()
     val_ir[x] = 0;
   }
   
-  // リングバッファの初期化
-  for (uint32_t i = 0; i < BUFFER_SIZE; i++)
-  {
-    dataBuffer[i].red = 0;
-    dataBuffer[i].ir = 0;
-    dataBuffer[i].filtRed = 0;
-    dataBuffer[i].filtIR = 0;
-    dataBuffer[i].timestamp = 0;
-  }
-  bufferIndex = 0;
-  sampleCount = 0;
   currentQualityFlag = 0;
-  
-  // 基準時刻を設定（起動時をt=0とする）
-  timeBase = millis();
-  
-  printf("Data buffer initialized. Press button to export data.\n");
+
+  printf("Ready. Hold button (0.5s+) and release to start sending data.\n");
 }
 
 uint8_t f = 0;
+// 送信中かどうか（1回目の押下で送信開始、2回目の押下で送信停止する）
+bool isSending = false;
+// 送信中のサンプル通し番号
+uint32_t sendIndex = 0;
+// 直前のボタンイベント処理時刻（連続トリガー防止用のデバウンスに使用）
+uint32_t lastButtonEventTime = 0;
+#define BUTTON_EVENT_DEBOUNCE_MS 300
+// ボタンの生の状態遷移を調べるための診断用タイムスタンプ
+// uint32_t btnPressStartMs = 0;
 
 void loop()
 {
   M5.update();
-  
-  // ボタン押下の検出（ボタンを押したらデータをUARTに出力）
-  if (M5.BtnA.wasClicked())
-  {
-    uint32_t maxCount;
-    if (sampleCount < BUFFER_SIZE) maxCount = sampleCount;
-    else maxCount = BUFFER_SIZE;
-    printf("# Index,Timestamp,Red,IR,FiltRed,FiltIR (%lu)\n", maxCount);
 
-    for (uint32_t i = 0; i < maxCount; i++)
+  // --- 診断用ログ: ボタンの生の状態遷移を記録する（デバッグ用、通常は無効化） ---
+  // if (M5.BtnA.wasPressed())
+  // {
+  //   btnPressStartMs = millis();
+  //   printf("[BTN] pressed at t=%lu\n", btnPressStartMs);
+  // }
+  // if (M5.BtnA.wasHold())
+  // {
+  //   printf("[BTN] hold-threshold reached at t=%lu\n", millis());
+  // }
+  // if (M5.BtnA.wasReleasedAfterHold())
+  // {
+  //   printf("[BTN] released-after-hold at t=%lu (heldFrom=%lu, heldMs=%lu)\n", millis(), btnPressStartMs, millis() - btnPressStartMs);
+  // }
+
+  // ボタン押下の検出（一定時間しっかり押し続けてから離したときのみ有効）:
+  // 1回目の押下でデータ送信を開始（t=0からリアルタイムにUART出力）、
+  // 2回目の押下で送信を停止する。
+  if (M5.BtnA.wasReleasedAfterHold())
+  {
+    if (millis() - lastButtonEventTime < BUTTON_EVENT_DEBOUNCE_MS)
     {
-      printf("%lu,%u,%u,%u,%.2f,%.2f\n", i, dataBuffer[i].timestamp, dataBuffer[i].red, dataBuffer[i].ir, dataBuffer[i].filtRed, dataBuffer[i].filtIR);
+      printf("Button event ignored (debounce)\n");
     }
-    
-    // データ転送終了後、基準時刻をリセットしてバッファをクリア
-    timeBase = millis();
-    bufferIndex = 0;
-    sampleCount = 0;
-    
-    // 画面描画用のバッファと状態変数もリセット
-    px = 0;
-    for (uint16_t x = 0; x < N; x++)
+    else
     {
-      val_red[x] = 0;
-      val_ir[x] = 0;
+      lastButtonEventTime = millis();
+
+      if (!isSending)
+      {
+        // --- 1回目の押下: 送信開始 ---
+        timeBase = millis();
+        sendIndex = 0;
+
+        ppgProcessor.reset();
+        sensor.resetFifo();
+
+        isSending = true;
+        printf("# Index,Timestamp,Red,IR,FiltRed,FiltIR\n");
+        printf("# Sending started. t=0.\n");
+      }
+      else
+      {
+        // --- 2回目の押下: 送信停止 ---
+        isSending = false;
+        printf("# Sending stopped.\n");
+      }
     }
-    data0 = 0;
-    fRamp = 0;
-    fRamp0 = 0;
-    f = 0;
-    pSlope = 0;
-    tNP = 0;
-    tPN = 0;
-    tPN0 = 0;
-    periodPN = 0;
-    periodNP = 0;
-    fValid = 0;
-    currentQualityFlag = 0;
-    
-    // PPGプロセッサをリセット
-    ppgProcessor.reset();
-    
-    // 画面をクリアして新しい計測を開始
-    M5.Lcd.clear();
-    
-    printf("Buffer cleared. New measurement started from t=0.\n");
-    sensor.resetFifo();
   }
-  
+
   uint16_t ir, red;
   sensor.update();
 
@@ -364,20 +352,19 @@ void loop()
     val_red[px] = red;
     val_ir[px] = ir;
 
-    // PPGプロセッサでフィルタ処理と品質判定を実行
+    // PPGプロセッサでフィルタ処理と品質判定を実行（送信中でなくても常時実行し、
+    // 信号品質をグラフに表示し続けることで送信開始前の指置きの目安にする）
     PPGProcessor::PPGResult ppgResult = ppgProcessor.update((float)red, (float)ir);
     currentQualityFlag = ppgResult.qualityFlag;
 
-    // リングバッファにデータを保存（生データとフィルタ後のデータの両方）
-    dataBuffer[bufferIndex].red = red;
-    dataBuffer[bufferIndex].ir = ir;
-    dataBuffer[bufferIndex].filtRed = ppgResult.filtRed;
-    dataBuffer[bufferIndex].filtIR = ppgResult.filtIR;
-    uint32_t elapsed = millis() - timeBase;
-    dataBuffer[bufferIndex].timestamp = (elapsed > 65535) ? 65535 : (uint16_t)elapsed;
-    bufferIndex = (bufferIndex + 1) % BUFFER_SIZE;
-    if (sampleCount < BUFFER_SIZE)
-      sampleCount++;
+    // 送信中はサンプルごとにリアルタイムでUARTへ出力する（バッファに溜め込まないため、
+    // 送信のためにグラフ描画やセンサ読み取りが止まることがない）
+    if (isSending)
+    {
+      uint32_t elapsed = millis() - timeBase;
+      printf("%lu,%lu,%u,%u,%.2f,%.2f\n", sendIndex, elapsed, red, ir, ppgResult.filtRed, ppgResult.filtIR);
+      sendIndex++;
+    }
 /*
   uint16_t px0;
     sum_base = 0;
